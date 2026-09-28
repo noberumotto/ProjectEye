@@ -86,7 +86,6 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
-    <Compile Include="Core\AudioHelper.cs" />
     <Compile Include="Core\BusyVerdictHelper.cs" />
     <Compile Include="Core\DataReportImageHelper.cs" />
     <Compile Include="Core\Enums\SoundType.cs" />
@@ -114,6 +113,7 @@
     <Compile Include="Core\Service\BackgroundWorkerService.cs" />
     <Compile Include="Core\Service\CacheService.cs" />
     <Compile Include="Core\Service\ConfigService.cs" />
+    <Compile Include="Core\Service\HotkeyService.cs" />
     <Compile Include="Core\Service\IService.cs" />
     <Compile Include="Core\Service\KeyboardShortcutsService.cs" />
     <Compile Include="Core\Service\MainService.cs" />
