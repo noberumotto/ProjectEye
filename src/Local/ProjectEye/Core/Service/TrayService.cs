@@ -22,10 +22,12 @@ namespace ProjectEye.Core.Service
         private readonly ConfigService config;
         private readonly BackgroundWorkerService backgroundWorker;
         private readonly ThemeService theme;
+        private readonly LongRestService longRestService;
         //托盘菜单项
         private ContextMenu contextMenu;
         private MenuItem menuItem_NoReset;
         private MenuItem menuItem_Sound;
+        private MenuItem menuItem_LeaveListener;
         private MenuItem menuItem_Statistic;
         private MenuItem menuItem_Options;
         private MenuItem menuItem_Quit;
@@ -53,13 +55,15 @@ namespace ProjectEye.Core.Service
             MainService mainService,
             ConfigService config,
             BackgroundWorkerService backgroundWorker,
-            ThemeService theme)
+            ThemeService theme,
+            LongRestService longRestService)
         {
             this.app = app;
             this.mainService = mainService;
             this.config = config;
             this.backgroundWorker = backgroundWorker;
             this.theme = theme;
+            this.longRestService = longRestService;
             this.config.Changed += new EventHandler(config_Changed);
             this.theme.OnChangedTheme += Theme_OnChangedTheme;
             app.Exit += new ExitEventHandler(app_Exit);
@@ -209,6 +213,7 @@ namespace ProjectEye.Core.Service
         private void config_Changed(object sender, EventArgs e)
         {
             menuItem_NoReset.IsChecked = config.options.General.Noreset;
+            menuItem_LeaveListener.IsChecked = config.options.General.LeaveListener;
             //menuItem_Sound.IsChecked = config.options.General.Sound;
             menuItem_Statistic.Visibility = config.options.General.Data ? Visibility.Visible : Visibility.Collapsed;
 
@@ -246,6 +251,13 @@ namespace ProjectEye.Core.Service
             var item = sender as MenuItem;
             item.IsChecked = !item.IsChecked;
             config.options.General.Sound = item.IsChecked;
+            config.Save();
+        }
+
+        private void menuItem_LeaveListener_Click(object sender, RoutedEventArgs e)
+        {
+            //IsCheckable菜单项点击后IsChecked已自动翻转
+            config.options.General.LeaveListener = menuItem_LeaveListener.IsChecked;
             config.Save();
         }
 
@@ -333,6 +345,13 @@ namespace ProjectEye.Core.Service
             menuItem_NoReset.Items.Add(menuItem_NoReset_Forver);
             menuItem_NoReset.Items.Add(menuItem_NoReset_Off);
 
+            menuItem_LeaveListener = new MenuItem();
+            menuItem_LeaveListener.Header = Application.Current.Resources["Lang_Leavelistener"];
+            menuItem_LeaveListener.ToolTip = Application.Current.Resources["Lang_LeavelistenerTip"];
+            menuItem_LeaveListener.IsCheckable = true;
+            menuItem_LeaveListener.IsChecked = config.options.General.LeaveListener;
+            menuItem_LeaveListener.Click += menuItem_LeaveListener_Click;
+
             //menuItem_Sound = new MenuItem();
             //menuItem_Sound.Header = "提示音";
             //menuItem_Sound.IsChecked = config.options.General.Sound;
@@ -347,7 +366,18 @@ namespace ProjectEye.Core.Service
             contextMenu.Items.Add(menuItem_Options);
             contextMenu.Items.Add(new Separator());
             contextMenu.Items.Add(menuItem_NoReset);
+            contextMenu.Items.Add(menuItem_LeaveListener);
             //contextMenu.Items.Add(menuItem_Sound);
+#if DEBUG
+            //调试：立即触发长休息提示
+            var menuItem_DebugLongRest = new MenuItem();
+            menuItem_DebugLongRest.Header = "立即长休息（调试）";
+            menuItem_DebugLongRest.Click += (s, e) =>
+            {
+                longRestService.Prompt();
+            };
+            contextMenu.Items.Add(menuItem_DebugLongRest);
+#endif
             contextMenu.Items.Add(new Separator());
             contextMenu.Items.Add(menuItem_Quit);
 
