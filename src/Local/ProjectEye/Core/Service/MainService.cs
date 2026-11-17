@@ -19,13 +19,21 @@ namespace ProjectEye.Core.Service
         private DispatcherTimer work_timer;
         System.Diagnostics.Stopwatch workTimerStopwatch;
         /// <summary>
-        /// 离开检测计时器
+        /// 空闲检测计时器，用于检测用户离开和回来
         /// </summary>
-        private DispatcherTimer leave_timer;
+        private DispatcherTimer idle_timer;
         /// <summary>
-        /// 回来检测计时器
+        /// 用户离开判定阈值（键鼠无输入时长）
         /// </summary>
-        private DispatcherTimer back_timer;
+        private readonly TimeSpan leaveThreshold = new TimeSpan(0, 3, 0);
+        /// <summary>
+        /// 指示用户是否处于离开状态
+        /// </summary>
+        private bool isUserAway;
+        /// <summary>
+        /// 本次离开的开始时刻
+        /// </summary>
+        private DateTime? leaveStartTime;
         /// <summary>
         /// 繁忙检测，用于检测用户在休息提示界面是否超时不操作
         /// </summary>
@@ -46,6 +54,10 @@ namespace ProjectEye.Core.Service
         /// 预提醒操作
         /// </summary>
         private PreAlertAction preAlertAction;
+        /// <summary>
+        /// 长休息进行中标记（由LongRestService维护，长休息倒计时期间保持工作计时暂停）
+        /// </summary>
+        public bool IsLongRestRunning { get; set; }
         #region Service
         private readonly ScreenService screen;
         private readonly ConfigService config;
@@ -64,6 +76,21 @@ namespace ProjectEye.Core.Service
 
         #region Event
         public delegate void MainEventHandler(object service, int msg);
+        /// <summary>
+        /// 提示窗口显示前事件参数
+        /// </summary>
+        public class TipShowEventArgs : EventArgs
+        {
+            /// <summary>
+            /// 是否已由订阅者接管显示（如长休息提示）
+            /// </summary>
+            public bool Handled { get; set; }
+        }
+        public delegate void TipShowEventHandler(object sender, TipShowEventArgs e);
+        /// <summary>
+        /// 提示窗口即将显示时发生（实际会弹窗的提醒，自动跳过的不触发）
+        /// </summary>
+        public event TipShowEventHandler OnBeforeTipShow;
         /// <summary>
         /// 用户离开时发生
         /// </summary>
@@ -129,14 +156,10 @@ namespace ProjectEye.Core.Service
             work_timer.Tick += new EventHandler(timer_Tick);
             work_timer.Interval = new TimeSpan(0, config.options.General.WarnTime, 0);
             workTimerStopwatch = new Stopwatch();
-            //初始化离开检测计时器
-            leave_timer = new DispatcherTimer();
-            leave_timer.Tick += new EventHandler(leave_timer_Tick);
-            leave_timer.Interval = new TimeSpan(0, 5, 0);
-            //初始化回来检测计时器
-            back_timer = new DispatcherTimer();
-            back_timer.Tick += new EventHandler(back_timer_Tick);
-            back_timer.Interval = new TimeSpan(0, 1, 0);
+            //初始化空闲检测计时器
+            idle_timer = new DispatcherTimer();
+            idle_timer.Tick += new EventHandler(idle_timer_Tick);
+            idle_timer.Interval = new TimeSpan(0, 1, 0);
             //初始化繁忙计时器
             busy_timer = new DispatcherTimer();
             busy_timer.Tick += new EventHandler(busy_timer_Tick);
@@ -150,19 +173,11 @@ namespace ProjectEye.Core.Service
             date_timer.Tick += new EventHandler(date_timer_Tick);
             /****调试模式代码****/
 #if DEBUG
-            //30秒提示休息
-            work_timer.Interval = new TimeSpan(0, 0, 30);
-            //20秒表示离开
-            leave_timer.Interval = new TimeSpan(0, 0, 20);
-            //每10秒检测回来
-            back_timer.Interval = new TimeSpan(0, 0, 10);
-            useeye_timer.Interval = new TimeSpan(0, 1, 0);
+            //每5秒检测一次键鼠空闲（仅提高检测频率，判定阈值仍为3分钟）
+            idle_timer.Interval = new TimeSpan(0, 0, 5);
 #endif
 
             CreateTipWindows();
-
-            //记录鼠标坐标
-            SaveCursorPos();
 
             UpdateDateTimer();
 
@@ -194,6 +209,26 @@ namespace ProjectEye.Core.Service
         private void Config_Changed(object sender, EventArgs e)
         {
             var oldOptions = sender as OptionsModel;
+            if (oldOptions.General.LeaveListener != config.options.General.LeaveListener)
+            {
+                //离开监听开关更改，即时生效
+                if (config.options.General.LeaveListener)
+                {
+                    idle_timer.Start();
+                }
+                else
+                {
+                    idle_timer.Stop();
+                    if (isUserAway)
+                    {
+                        //正处于离开状态时关闭监听，恢复计时
+                        isUserAway = false;
+                        FlushLeaveTime();
+                        DoStart(false);
+                    }
+                }
+                Debug.WriteLine("离开监听开关更改：" + config.options.General.LeaveListener);
+            }
             if (oldOptions.Style.IsThruTipWindow != config.options.Style.IsThruTipWindow)
             {
                 //鼠标穿透被打开
@@ -241,25 +276,26 @@ namespace ProjectEye.Core.Service
            
         }
 
-        private void back_timer_Tick(object sender, EventArgs e)
+        private void idle_timer_Tick(object sender, EventArgs e)
         {
-            if (IsCursorPosChanged())
+            var idleTime = Win32APIHelper.GetIdleTime();
+            if (!isUserAway)
             {
+                if (idleTime >= leaveThreshold)
+                {
+                    //键鼠无输入超过阈值，用户离开了电脑
+                    OnLeave();
+                }
+            }
+            else if (idleTime < idle_timer.Interval)
+            {
+                //自上次检测以来有键鼠输入，用户回来了
                 Debug.WriteLine("用户回来了");
-                back_timer.Stop();
+                isUserAway = false;
+                //把本次离开时长计入统计
+                FlushLeaveTime();
                 DoStart(false);
             }
-            SaveCursorPos();
-        }
-
-        private void leave_timer_Tick(object sender, EventArgs e)
-        {
-            if (IsUserLeave())
-            {
-                //用户离开了电脑
-                OnLeave();
-            }
-            SaveCursorPos();
         }
 
         private void date_timer_Tick(object sender, EventArgs e)
@@ -285,6 +321,62 @@ namespace ProjectEye.Core.Service
         public double GetRestCountdownMinutes()
         {
             return work_timer.Interval.TotalMinutes - workTimerStopwatch.Elapsed.TotalMinutes;
+        }
+        #endregion
+
+        #region 把进行中的离开时长计入统计
+        /// <summary>
+        /// 把进行中的离开时长计入统计（用户回来或程序退出时调用）
+        /// </summary>
+        private void FlushLeaveTime()
+        {
+            if (leaveStartTime.HasValue && config.options.General.Data)
+            {
+                statistic.Add(StatisticType.LeaveTime,
+                    Math.Round((DateTime.Now - leaveStartTime.Value).TotalMinutes, 2));
+            }
+            leaveStartTime = null;
+        }
+        #endregion
+
+        #region 获取今日累计离开分钟数
+        /// <summary>
+        /// 获取今日累计离开分钟数（已入库 + 正在进行的离开段）
+        /// </summary>
+        public double GetTodayLeaveMinutes()
+        {
+            double total = statistic.GetTodayData()?.LeaveTime ?? 0;
+            if (isUserAway && leaveStartTime.HasValue)
+            {
+                total += (DateTime.Now - leaveStartTime.Value).TotalMinutes;
+            }
+            return total;
+        }
+        #endregion
+
+        #region 获取距上次休息的分钟数
+        /// <summary>
+        /// 获取距上次休息的分钟数
+        /// </summary>
+        /// <returns>返回null表示本次运行还没有休息过</returns>
+        public double? GetMinutesSinceLastRest()
+        {
+            var lastRestTime = statistic.LastRestTime;
+            if (lastRestTime.HasValue)
+            {
+                return (DateTime.Now - lastRestTime.Value).TotalMinutes;
+            }
+            return null;
+        }
+        #endregion
+
+        #region 获取当前用眼计时已经过的分钟数
+        /// <summary>
+        /// 获取当前用眼计时已经过的分钟数（用于距上次休息的回退显示）
+        /// </summary>
+        public double GetWorkTimerElapsedMinutes()
+        {
+            return workTimerStopwatch.Elapsed.TotalMinutes;
         }
         #endregion
 
@@ -328,6 +420,19 @@ namespace ProjectEye.Core.Service
         }
         #endregion
 
+        #region 开始繁忙超时监听
+        /// <summary>
+        /// 开始繁忙超时监听（显示提示窗口后用户超时未处理时触发OnHandleTimeout）
+        /// </summary>
+        public void StartBusyListener()
+        {
+            if (!busy_timer.IsEnabled)
+            {
+                busy_timer.Start();
+            }
+        }
+        #endregion
+
         #region 进入离开状态
         /// <summary>
         /// 进入离开状态
@@ -336,11 +441,13 @@ namespace ProjectEye.Core.Service
         {
             Debug.WriteLine("用户离开了");
             WindowManager.Hide("TipWindow");
-            leave_timer.Stop();
+            isUserAway = true;
+            //记录本次离开开始时刻用于统计离开时长
+            leaveStartTime = DateTime.Now;
             //停止所有服务
             DoStop();
-            //启动back timer监听鼠标状态
-            back_timer.Start();
+            //空闲检测继续运行以监听用户回来
+            idle_timer.Start();
             //事件响应
             OnLeaveEvent?.Invoke(this, 0);
         }
@@ -354,6 +461,8 @@ namespace ProjectEye.Core.Service
         {
             if (config.options.General.Data)
             {
+                //补记进行中的离开时长
+                FlushLeaveTime();
                 //更新用眼时长
                 statistic.StatisticUseEyeData();
                 //数据持久化
@@ -431,17 +540,32 @@ namespace ProjectEye.Core.Service
             //允许硬启动，否则只有在关闭暂不提醒和番茄时钟模式时才允许启动工作计时
             if (isHard || !config.options.General.Noreset && !config.options.General.IsTomatoMode)
             {
-                //休息提醒
-                work_timer.Start();
-                workTimerStopwatch.Restart();
+                if (IsLongRestRunning)
+                {
+                    //长休息进行中，保持工作计时暂停
+                    work_timer.Stop();
+                    workTimerStopwatch.Stop();
+                }
+                else
+                {
+                    //休息提醒
+                    work_timer.Start();
+                    workTimerStopwatch.Restart();
+                }
             }
-            //离开监听
-            leave_timer.Start();
+            //空闲检测（受离开监听开关控制）
+            if (config.options.General.LeaveListener)
+            {
+                idle_timer.Start();
+            }
             //数据统计
             if (config.options.General.Data)
             {
-                //重置用眼计时
-                statistic.ResetStatisticTime();
+                if (!IsLongRestRunning)
+                {
+                    //重置用眼计时
+                    statistic.ResetStatisticTime();
+                }
                 //用眼统计
                 useeye_timer.Start();
             }
@@ -459,10 +583,42 @@ namespace ProjectEye.Core.Service
             if (isHard)
             {
                 useeye_timer.Stop();
-                leave_timer.Stop();
-                back_timer.Stop();
+                idle_timer.Stop();
             }
             busy_timer.Stop();
+        }
+        #endregion
+
+        #region 立即进入休息
+        /// <summary>
+        /// 强制休息标记（全局热键触发）
+        /// </summary>
+        private bool isForceReset;
+        /// <summary>
+        /// 立即进入休息，无视询问等设置
+        /// </summary>
+        public void ResetNow()
+        {
+            //设置强制休息标记
+            isForceReset = true;
+            //结束繁忙超时监听
+            StopBusyListener();
+            //显示提示窗口并直接进入休息
+            WindowManager.Show("TipWindow");
+        }
+        /// <summary>
+        /// 指示是否为强制休息（全局热键触发）
+        /// </summary>
+        public bool IsForceReset
+        {
+            get { return isForceReset; }
+        }
+        /// <summary>
+        /// 清除强制休息标记
+        /// </summary>
+        public void ClearForceReset()
+        {
+            isForceReset = false;
         }
         #endregion
 
@@ -487,8 +643,14 @@ namespace ProjectEye.Core.Service
                 }
                 else
                 {
-                    busy_timer.Start();
-                    WindowManager.Show("TipWindow");
+                    //提示窗口显示前事件，允许长休息服务等接管本次提示
+                    var tipArgs = new TipShowEventArgs();
+                    OnBeforeTipShow?.Invoke(this, tipArgs);
+                    if (!tipArgs.Handled)
+                    {
+                        busy_timer.Start();
+                        WindowManager.Show("TipWindow");
+                    }
                 }
             }
         }
@@ -508,9 +670,12 @@ namespace ProjectEye.Core.Service
             }
             else
             {
-                //隐藏时继续计时
-                work_timer.Start();
-                workTimerStopwatch.Restart();
+                //隐藏时继续计时（长休息倒计时期间保持暂停）
+                if (!IsLongRestRunning)
+                {
+                    work_timer.Start();
+                    workTimerStopwatch.Restart();
+                }
             }
         }
         #endregion
@@ -528,52 +693,6 @@ namespace ProjectEye.Core.Service
         {
             Exit();
         }
-        #endregion
-
-        #region 保存光标坐标
-        /// <summary>
-        /// 保存光标坐标
-        /// </summary>
-        private void SaveCursorPos()
-        {
-            Win32APIHelper.GetCursorPos(out Point point);
-            cache["CursorPos"] = point.ToString();
-        }
-        #endregion
-
-        #region 指示光标是否变化了
-        /// <summary>
-        /// 指示光标是否变化了
-        /// </summary>
-        /// <returns></returns>
-        private bool IsCursorPosChanged()
-        {
-            Win32APIHelper.GetCursorPos(out Point point);
-            var beforePos = cache["CursorPos"];
-            if (beforePos == null)
-            {
-                return true;
-            }
-            return !(beforePos.ToString() == point.ToString());
-        }
-        #endregion
-
-        #region 指示用户是否离开了电脑
-        /// <summary>
-        /// 指示用户是否离开了电脑
-        /// </summary>
-        /// <returns></returns>
-        private bool IsUserLeave()
-        {
-
-            if (!IsCursorPosChanged() && !AudioHelper.IsWindowsPlayingSound())
-            {
-                //鼠标没动且电脑没在播放声音
-                return true;
-            }
-            return false;
-        }
-
         #endregion
 
         #region 设置预提醒状态

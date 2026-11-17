@@ -13,8 +13,15 @@
     <sys:String x:Key="Lang_General">常规</sys:String>
     <sys:String x:Key="Lang_Notificationinterval">提醒间隔</sys:String>
     <sys:String x:Key="Lang_Breaktimelength">休息时长</sys:String>
+    <sys:String x:Key="Lang_LongRest">长休息</sys:String>
+    <sys:String x:Key="Lang_LongRestTip">每完成一定次数的休息提醒后触发一次长休息，在屏幕右下角显示倒计时，期间暂停休息提醒计时。</sys:String>
+    <sys:String x:Key="Lang_LongRestCount">长休息触发次数</sys:String>
+    <sys:String x:Key="Lang_LongRestTime">长休息时长</sys:String>
+    <sys:String x:Key="Lang_LongRestCountdownTitle">长休息中</sys:String>
     <sys:String x:Key="Lang_Autostartatboot">开机启动</sys:String>
     <sys:String x:Key="Lang_Soundforbreakend">休息结束提示音</sys:String>
+    <sys:String x:Key="Lang_Leavelistener">离开监听</sys:String>
+    <sys:String x:Key="Lang_LeavelistenerTip">如果你离开了电脑我会停止计时直到你回来，且不需要你进行任何操作哦！</sys:String>
     <sys:String x:Key="Lang_Statisticsanalysis">数据建议</sys:String>
     <sys:String x:Key="Lang_Leaveblankfordefault">留空时使用系统默认</sys:String>
     <sys:String x:Key="Lang_Preview">预览</sys:String>
@@ -26,6 +33,13 @@
     <sys:String x:Key="Lang_Seconds_n">秒</sys:String>
     <sys:String x:Key="Lang_x_n">次</sys:String>
     <sys:String x:Key="Lang_number">{value} 个</sys:String>
+
+    <sys:String x:Key="Lang_TodayStatus">今日状态</sys:String>
+    <sys:String x:Key="Lang_TimeSinceLastRest">距上次休息</sys:String>
+    <sys:String x:Key="Lang_TimeToNextBreak">距下次休息</sys:String>
+    <sys:String x:Key="Lang_TodayRestCount">今日休息次数</sys:String>
+    <sys:String x:Key="Lang_TodayLeaveTime">今日离开时长</sys:String>
+    <sys:String x:Key="Lang_Paused">已暂停</sys:String>
 
 
     <sys:String x:Key="Lang_TomatoTimer">番茄时钟</sys:String>
@@ -67,6 +81,7 @@
 
     <sys:String x:Key="Lang_Hotkeys">快捷键</sys:String>
     <sys:String x:Key="Lang_Pleasepressakey">请按下按键</sys:String>
+    <sys:String x:Key="Lang_Startthebreakanytime">立即休息（全局热键）</sys:String>
 
 
     <sys:String x:Key="Lang_Behaviors">行为</sys:String>

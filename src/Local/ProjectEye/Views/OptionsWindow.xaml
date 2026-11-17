@@ -83,12 +83,25 @@
                         <!--<StackPanel>-->
 
                                 <!--休息时长-->
-                            <Slider 
+                            <Slider
                                 Margin="0,20,0,0"
                                 Grid.Row="1"
                                 Tag="{DynamicResource Lang_Breaktimelength}"
                                 VerticalAlignment="Center"
                                 Grid.Column="1" Maximum="300" Minimum="1" SmallChange="1" Value="{Binding Model.Data.General.RestTime}" ToolTip="{DynamicResource Lang_Seconds}"/>
+                            <!--长休息-->
+                            <ui:Toggle Text="{DynamicResource Lang_LongRest}" IsChecked="{Binding Model.Data.General.IsLongRest}" Margin="0,20,0,0" Cursor="Hand"
+                                       ToolTip="{DynamicResource Lang_LongRestTip}"/>
+                            <Slider
+                                Margin="0,20,0,0"
+                                Tag="{DynamicResource Lang_LongRestCount}"
+                                VerticalAlignment="Center"
+                                Maximum="10" Minimum="2" SmallChange="1" Value="{Binding Model.Data.General.LongRestCount}" ToolTip="{DynamicResource Lang_x_n}"/>
+                            <Slider
+                                Margin="0,20,0,0"
+                                Tag="{DynamicResource Lang_LongRestTime}"
+                                VerticalAlignment="Center"
+                                Maximum="60" Minimum="1" SmallChange="1" Value="{Binding Model.Data.General.LongRestTime}" ToolTip="{DynamicResource Lang_Minutes}"/>
                             <!--<TextBlock 
                                 Grid.Row="1"
                                 Grid.Column="0"
@@ -113,6 +126,8 @@
                               />
                         <ui:Toggle Text="{DynamicResource Lang_Autostartatboot}" IsChecked="{Binding Model.Data.General.Startup}" Cursor="Hand" Margin="0,20,0,0"/>
                         <ui:Toggle Text="{DynamicResource Lang_Soundforbreakend}" IsChecked="{Binding Model.Data.General.Sound}" Margin="0,20,0,0" Cursor="Hand"/>
+                        <ui:Toggle Text="{DynamicResource Lang_Leavelistener}" IsChecked="{Binding Model.Data.General.LeaveListener}" Margin="0,20,0,0" Cursor="Hand"
+                                    ToolTip="{DynamicResource Lang_LeavelistenerTip}"/>
                         <Grid Margin="0,20,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="auto"/>
@@ -132,8 +147,6 @@
                                              Command="{Binding soundTestCommand}"
                                              Style="{DynamicResource basic}"/>
                         </Grid>
-                        <!--<CheckBox Content="离开监听" IsChecked="{Binding Model.Data.General.LeaveListener}" Margin="0,10,0,0" Cursor="Hand" ToolTip="如果你离开了电脑我会停止计时直到你回来，且不需要你进行任何操作哦！"/>-->
-                        
                         <!--<CheckBox Content="{DynamicResource Lang_Statisticsanalysis}" IsChecked="{Binding Model.Data.General.IsWeekDataAnalysis}" Margin="0,10,0,0" Cursor="Hand"
                               />-->
                     </StackPanel>
@@ -502,19 +515,28 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="40"/>
                             <RowDefinition Height="40"/>
+                            <RowDefinition Height="40"/>
                         </Grid.RowDefinitions>
                         <!--进入休息-->
                         <TextBlock Grid.Column="0"
                                    Margin="0,0,10,0" VerticalAlignment="Center" Text="{DynamicResource Lang_Startthebreak}"></TextBlock>
                         <ui:Project1UIKeyboardInput Grid.Column="1" Width="auto" KeyText="{Binding Model.Data.KeyboardShortcuts.Reset,Mode=TwoWay}" Placeholder="{DynamicResource Lang_Pleasepressakey}"/>
                         <!--跳过休息-->
-                        <TextBlock 
+                        <TextBlock
                             Grid.Row="1"
                             Grid.Column="0"
                                    Margin="0,0,10,0" VerticalAlignment="Center" Text="{DynamicResource Lang_Skipthebreak}"></TextBlock>
-                        <ui:Project1UIKeyboardInput 
+                        <ui:Project1UIKeyboardInput
                             Grid.Row="1"
                             Grid.Column="1" Width="auto" KeyText="{Binding Model.Data.KeyboardShortcuts.NoReset,Mode=TwoWay}" Placeholder="{DynamicResource Lang_Pleasepressakey}"/>
+                        <!--立即休息（全局热键）-->
+                        <TextBlock
+                            Grid.Row="2"
+                            Grid.Column="0"
+                                   Margin="0,0,10,0" VerticalAlignment="Center" Text="{DynamicResource Lang_Startthebreakanytime}"></TextBlock>
+                        <ui:Project1UIKeyboardInput
+                            Grid.Row="2"
+                            Grid.Column="1" Width="auto" KeyText="{Binding Model.Data.KeyboardShortcuts.ResetNow,Mode=TwoWay}" Placeholder="{DynamicResource Lang_Pleasepressakey}"/>
                     </Grid>
 
                 </StackPanel>
