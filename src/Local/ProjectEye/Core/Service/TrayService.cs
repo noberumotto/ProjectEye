@@ -136,6 +136,14 @@ namespace ProjectEye.Core.Service
         #region Events
         private void NotifyIcon_MouseMove(object sender, System.Windows.Forms.MouseEventArgs e)
         {
+            if (config.options.General.IsTomatoMode)
+            {
+                //番茄时钟模式下悬浮提示由 TomatoService 负责更新，
+                //否则本方法的 SetText 会与 TomatoService 的 SetText 交替写入不同文本，
+                //导致悬浮提示框在两个内容之间高频销毁重建（闪烁）
+                MouseMoveTrayIcon?.Invoke(sender, e);
+                return;
+            }
             if (mainService.IsWorkTimerRun() && !backgroundWorker.IsBusy)
             {
                 double restCT = mainService.GetRestCountdownMinutes();
@@ -433,10 +441,22 @@ namespace ProjectEye.Core.Service
         /// 设置托盘图标文本
         /// </summary>
         /// <param name="text"></param>
+        //上一次设置的文本，用于避免重复设置导致悬浮提示闪烁
+        private string lastText = null;
+
         public void SetText(string text)
         {
-            notifyIcon.Text = text.Length > 63 ? text.Substring(0, 63) : text;
+            text = text.Length > 63 ? text.Substring(0, 63) : text;
+            //文字没有实际变化时跳过设置：每次修改 notifyIcon.Text 都会让 Windows
+            //销毁并重建悬浮提示框，鼠标在图标上移动时高频调用会造成提示框疯狂闪烁
+            if (text == lastText)
+            {
+                return;
+            }
+            lastText = text;
+            notifyIcon.Text = text;
         }
+
 
         /// <summary>
         /// 显示气泡或通知（在windows7上是任务栏气泡，win10上是系统通知）
