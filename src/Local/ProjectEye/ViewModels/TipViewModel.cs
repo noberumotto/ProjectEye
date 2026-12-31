@@ -34,7 +34,6 @@ namespace ProjectEye.ViewModels
         public Command busyCommand { get; set; }
 
         private readonly RestService reset;
-        private readonly SoundService sound;
         private readonly ConfigService config;
         private readonly StatisticService statistic;
         private readonly MainService main;
@@ -45,7 +44,6 @@ namespace ProjectEye.ViewModels
         public event ViewModelEventHandler ChangedEvent;
 
         public TipViewModel(RestService reset,
-            SoundService sound,
             ConfigService config,
             StatisticService statistic,
             MainService main,
@@ -58,7 +56,8 @@ namespace ProjectEye.ViewModels
             this.reset.TimeChanged += new RestEventHandler(timeChanged);
             this.reset.RestCompleted += new RestEventHandler(resetCompleted);
 
-            this.sound = sound;
+            this.reset.RestStart += RestStarted;
+            this.reset.Snoozed += Init;
             this.config = config;
             this.config.Changed += config_Changed;
 
@@ -81,6 +80,7 @@ namespace ProjectEye.ViewModels
 
         private void Main_OnHandleTimeout(object service, int msg)
         {
+            if (!WindowInstance.IsVisible) return;
             if (config.options.Behavior.IsHandleTimeoutRest)
             {
                 //  进入休息状态
@@ -113,9 +113,14 @@ namespace ProjectEye.ViewModels
             UpdateVariable();
             if (!config.options.Style.IsThruTipWindow)
             {
-                WindowInstance.Focus();
+                ((Window)sender).Focus();
             }
-            HandleAutoAction();
+            var snoozeButton = ((Views.TipWindow)sender).SnoozeButton;
+            snoozeButton.Content = string.Format((string)WindowInstance.FindResource("Lang_Snooze"),
+                config.options.Behavior.SnoozeMinutes);
+            snoozeButton.Visibility = config.options.Behavior.AllowSnooze && !IsThruWindow && !reset.IsResuming
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (!reset.IsResuming) HandleAutoAction();
         }
 
         private void WindowInstance_KeyUp(object sender, KeyEventArgs e)
@@ -251,6 +256,18 @@ namespace ProjectEye.ViewModels
 
 
 
+            var snoozeButton = new Project1UIButton
+            {
+                Width = 156, Height = 40, FontSize = 15, Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 56),
+                Background = new SolidColorBrush(Color.FromRgb(65, 88, 210)),
+                Foreground = Brushes.White
+            };
+            snoozeButton.Click += (s, e) => reset.Snooze();
+            ((Views.TipWindow)WindowInstance).SnoozeButton = snoozeButton;
+            container.Children.Add(snoozeButton);
             WindowInstance.Content = container;
         }
 
@@ -417,13 +434,13 @@ namespace ProjectEye.ViewModels
         {
             //休息结束
             Init();
-            //播放提示音
-            if (config.options.General.Sound)
-            {
-                sound.Play();
-            }
-            //重启计时
-            main.ReStart();
+        }
+
+        private void RestStarted(object sender, int timed)
+        {
+            COUNTDOWN = timed;
+            CountDownVisibility = Visibility.Visible;
+            TakeButtonVisibility = Visibility.Hidden;
         }
 
         private void Init()
@@ -435,17 +452,11 @@ namespace ProjectEye.ViewModels
 
         private void resetCommand_action(object obj)
         {
-            main.StopBusyListener();
-            CountDownVisibility = System.Windows.Visibility.Visible;
-            TakeButtonVisibility = System.Windows.Visibility.Hidden;
             reset.Start();
-            if (config.options.General.Data)
-            {
-                statistic.Add(StatisticType.ResetTime, config.options.General.RestTime);
-            }
         }
         private void busyCommand_action(object obj)
         {
+            if (reset.IsResting || main.IsSnoozing || config.options.Behavior.IsDisabledSkip) return;
             main.StopBusyListener();
             main.ReStart();
             WindowManager.Hide("TipWindow");

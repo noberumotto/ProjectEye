@@ -7,6 +7,8 @@ namespace ProjectEye.Views
     /// </summary>
     public partial class TipWindow : Project1UIWindow
     {
+        internal Project1UIButton SnoozeButton { get; set; }
+
         public TipWindow()
         {
             InitializeComponent();

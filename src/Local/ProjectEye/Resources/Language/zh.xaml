@@ -75,6 +75,10 @@
     <sys:String x:Key="Lang_Pleaseentertheprocessname">请输入进程名称</sys:String>
     <sys:String x:Key="Lang_Add">添加</sys:String>
     <sys:String x:Key="Lang_Processname">进程名称</sys:String>
+    <sys:String x:Key="Lang_AllowSnooze">每次休息允许延迟一次</sys:String>
+    <sys:String x:Key="Lang_SnoozeMinutes">延迟时间（分钟）</sys:String>
+    <sys:String x:Key="Lang_Snooze">延迟 {0} 分钟</sys:String>
+    <sys:String x:Key="Lang_RestNow">立即休息</sys:String>
     <sys:String x:Key="Lang_Breakscannotbeskipped">禁止跳过休息</sys:String>
 
 

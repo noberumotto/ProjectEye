@@ -109,6 +109,7 @@ namespace ProjectEye.Core.Service
             main.OnStart += Main_OnStart;
             config.Changed += Config_Changed;
             reset.RestStart += Reset_ResetStart;
+            reset.Snoozed += () => preAlertTimer?.Stop();
             reset.RestCompleted += Reset_ResetCompleted;
 
 
@@ -125,7 +126,7 @@ namespace ProjectEye.Core.Service
 
         private void Main_OnPause(object service, int msg)
         {
-            if (config.options.Style.IsPreAlert && preAlertTimer.IsEnabled)
+            if (config.options.Style.IsPreAlert && preAlertTimer != null && preAlertTimer.IsEnabled)
             {
                 preAlertTimer.Stop();
             }
@@ -214,7 +215,7 @@ namespace ProjectEye.Core.Service
             }
 
 
-            if (config.options.Style.IsPreAlert)
+            if (config.options.Style.IsPreAlert && !main.IsSnoozing)
             {
                 //初始化计时器
                 preAlertTimer = new DispatcherTimer();

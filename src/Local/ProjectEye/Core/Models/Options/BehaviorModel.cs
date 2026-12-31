@@ -30,5 +30,13 @@ namespace ProjectEye.Core.Models.Options
         /// </summary>
         public bool IsHandleTimeoutRest { get; set; } = true;
 
+        public bool AllowSnooze { get; set; } = true;
+        private int snoozeMinutes = 3;
+        public int SnoozeMinutes
+        {
+            get => snoozeMinutes;
+            set => snoozeMinutes = System.Math.Max(1, System.Math.Min(30, value));
+        }
+
     }
 }

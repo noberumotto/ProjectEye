@@ -205,7 +205,7 @@ namespace ProjectEye.Core.Service
                 if (config.options.General.IsTomatoMode)
                 {
                     //番茄时钟模式打开
-                    DoStop(false);
+                    Pause(false);
                     Debug.WriteLine("番茄模式已启动，关闭计时休息提醒模式");
                 }
                 else
@@ -254,7 +254,7 @@ namespace ProjectEye.Core.Service
 
         private void leave_timer_Tick(object sender, EventArgs e)
         {
-            if (IsUserLeave())
+            if (!IsSnoozing && IsUserLeave())
             {
                 //用户离开了电脑
                 OnLeave();
@@ -314,6 +314,8 @@ namespace ProjectEye.Core.Service
             }
         }
         #endregion
+
+        public bool IsSnoozing { get; internal set; }
 
         #region 结束繁忙超时监听
         /// <summary>
@@ -429,7 +431,7 @@ namespace ProjectEye.Core.Service
         private void DoStart(bool isHard = true)
         {
             //允许硬启动，否则只有在关闭暂不提醒和番茄时钟模式时才允许启动工作计时
-            if (isHard || !config.options.General.Noreset && !config.options.General.IsTomatoMode)
+            if (!IsSnoozing && (isHard || !config.options.General.Noreset && !config.options.General.IsTomatoMode))
             {
                 //休息提醒
                 work_timer.Start();
@@ -508,7 +510,8 @@ namespace ProjectEye.Core.Service
             }
             else
             {
-                //隐藏时继续计时
+                // 延迟期间由悬浮球计时，避免再次触发工作提醒。
+                if (IsSnoozing) return;
                 work_timer.Start();
                 workTimerStopwatch.Restart();
             }
@@ -519,7 +522,7 @@ namespace ProjectEye.Core.Service
         private void timer_Tick(object sender, EventArgs e)
         {
             ShowTipWindow();
-            OnReset?.Invoke(this, 0);
+            if (work_timer.IsEnabled) OnReset?.Invoke(this, 0);
         }
         #endregion
 
