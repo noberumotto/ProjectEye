@@ -57,10 +57,10 @@ namespace ProjectEye
                 serviceCollection.Add<MainService>();
                 //托盘
                 serviceCollection.Add<TrayService>();
-                //休息
-                serviceCollection.Add<RestService>();
                 //声音
                 serviceCollection.Add<SoundService>();
+                //休息
+                serviceCollection.Add<RestService>();
                 //快捷键
                 serviceCollection.Add<KeyboardShortcutsService>();
                 //预提醒

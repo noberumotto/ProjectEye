@@ -524,6 +524,10 @@
                     <StackPanel Margin="10">
                         <ui:Toggle Text="{DynamicResource Lang_HandleTimeoutAutoRest}" IsChecked="{Binding Model.Data.Behavior.IsHandleTimeoutRest}" Cursor="Hand" Margin="0,20,0,0" />
                         <ui:Toggle Text="{DynamicResource Lang_Breakscannotbeskipped}"  IsChecked="{Binding Model.Data.Behavior.IsDisabledSkip}" Cursor="Hand" Margin="0,10,0,0"/>
+                        <ui:Toggle Text="{DynamicResource Lang_AllowSnooze}" IsChecked="{Binding Model.Data.Behavior.AllowSnooze}" Cursor="Hand" Margin="0,10,0,0"/>
+                        <Slider Margin="0,12,0,0" Tag="{DynamicResource Lang_SnoozeMinutes}"
+                                Minimum="1" Maximum="30" IsSnapToTickEnabled="True" TickFrequency="1"
+                                Value="{Binding Model.Data.Behavior.SnoozeMinutes}" ToolTip="{DynamicResource Lang_Minutes}"/>
                         <ui:Toggle Text="{DynamicResource Lang_Donotdisturbwhenrunningfullscreenapplications}"  IsChecked="{Binding Model.Data.Behavior.IsFullScreenBreak}" Cursor="Hand" Margin="0,20,0,0"/>
                         <ui:Toggle Text="{DynamicResource Lang_Donotdisturbwhenfollowingprocessesarerunning}" IsChecked="{Binding Model.IsBreakProgressList,Mode=TwoWay}" Cursor="Hand" Margin="0,20,0,0" />
                         <Grid Margin="0,10,0,0" Visibility="{Binding Model.BreakProgressListVisibility}">

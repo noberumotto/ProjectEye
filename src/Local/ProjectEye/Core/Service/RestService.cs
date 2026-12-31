@@ -11,6 +11,42 @@ namespace ProjectEye.Core.Service
         private readonly DispatcherTimer timer;
 
         private int timed = 0;
+        private Views.SnoozeBall ball;
+        private readonly StatisticService statistic;
+        private readonly SoundService sound;
+        public bool IsResting => timer.IsEnabled;
+        public bool IsResuming { get; private set; }
+        public event Action Snoozed;
+
+        public void Snooze()
+        {
+            if (main.IsSnoozing || IsResuming || !config.options.Behavior.AllowSnooze) return;
+            main.IsSnoozing = true;
+            main.StopBusyListener();
+            timer.Stop();
+            Snoozed?.Invoke();
+            // Hide immediately so a fast click cannot race the closing animation.
+            foreach (var window in WindowManager.GetWindows("TipWindow")) window.Hide();
+            ball = new Views.SnoozeBall(config.options.Behavior.SnoozeMinutes, Resume);
+            ball.Show();
+        }
+
+        private void CancelSnooze()
+        {
+            if (!main.IsSnoozing) return;
+            main.IsSnoozing = false;
+            ball.Dismiss();
+            ball = null;
+        }
+
+        private void Resume()
+        {
+            if (!main.IsSnoozing) return;
+            CancelSnooze();
+            IsResuming = true;
+            WindowManager.Show("TipWindow");
+            Start();
+        }
 
         /// <summary>
         /// 倒计时更改时发生
@@ -28,10 +64,16 @@ namespace ProjectEye.Core.Service
         private readonly MainService main;
         public RestService(
             ConfigService config,
-            MainService main)
+            MainService main,
+            StatisticService statistic,
+            SoundService sound)
         {
             this.config = config;
             this.main = main;
+            this.statistic = statistic;
+            this.sound = sound;
+            main.OnPause += (s, e) => CancelSnooze();
+            System.Windows.Application.Current.Exit += (s, e) => CancelSnooze();
             //初始化计时器
             timer = new DispatcherTimer();
             timer.Tick += new EventHandler(timer_Tick);
@@ -49,6 +91,8 @@ namespace ProjectEye.Core.Service
         /// </summary>
         public void Start()
         {
+            if (IsResting || main.IsSnoozing) return;
+            main.StopBusyListener();
             timed = config.options.General.RestTime;
             timer.Start();
             RestStart?.Invoke(this, timed);
@@ -58,11 +102,16 @@ namespace ProjectEye.Core.Service
         /// </summary>
         private void End()
         {
+            IsResuming = false;
+            if (config.options.General.Data)
+                statistic.Add(StatisticType.ResetTime, config.options.General.RestTime);
             WindowManager.Hide("TipWindow");
             timer.Stop();
             timed = config.options.General.RestTime;
             main.ReStartWorkTimerWatch();
             OnResetCompleted();
+            if (config.options.General.Sound) sound.Play();
+            main.ReStart();
 
         }
         private void timer_Tick(object sender, EventArgs e)

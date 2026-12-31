@@ -119,6 +119,7 @@
     <Compile Include="Core\Service\MainService.cs" />
     <Compile Include="Core\Service\NotificationService.cs" />
     <Compile Include="Core\Service\PreAlertService.cs" />
+    <Compile Include="Views\SnoozeBall.cs" />
     <Compile Include="Core\Service\RestService.cs" />
     <Compile Include="Core\Service\ScreenService.cs" />
     <Compile Include="Core\Service\ServiceCollection.cs" />
